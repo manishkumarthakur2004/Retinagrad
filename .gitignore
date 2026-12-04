@@ -1,0 +1,26 @@
+# Python & Virtual Environment
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Django & Local Data
+db.sqlite3
+.env
+staticfiles/
+media/fundus/*
+!media/fundus/.gitkeep
+media/gradcam/*
+!media/gradcam/.gitkeep
+
+# Model Weights (keep directory tracked, ignore large binaries by default)
+weights/*.pth
+weights/*.pt
+!weights/.gitkeep
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

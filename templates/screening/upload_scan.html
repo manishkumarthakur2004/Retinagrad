@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}New Screening | RetinaXAI{% endblock %}
+
+{% block extra_head %}
+<style>
+  .drop-zone {
+    border: 2px dashed #94a3b8;
+    border-radius: 1rem;
+    background: rgba(248, 250, 252, 0.9);
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+    cursor: pointer;
+  }
+  .drop-zone:hover,
+  .drop-zone.drag-over {
+    border-color: #0d9488;
+    background: rgba(13, 148, 136, 0.06);
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="card card-clinical p-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+          <h4 class="fw-bold mb-1"><i class="bi bi-camera-fill me-2" style="color: #0d9488;"></i>Upload Retinal Fundus Scan</h4>
+          <span class="badge rounded-pill bg-dark text-white px-3 py-1 fw-normal">
+            <i class="bi bi-shield-check me-1 text-info"></i>224x224 Auto-Resize &bull; Laplacian Blur Guard Active
+          </span>
+        </div>
+        <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+          <i class="bi bi-arrow-left me-1"></i>Back
+        </a>
+      </div>
+
+      <form method="post" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+
+        {% if existing_patients %}
+        <div class="mb-3 p-3 bg-light rounded-3 border">
+          <label class="form-label fw-semibold">Select Existing Patient (Optional)</label>
+          <select name="existing_patient" id="existingPatientSelect" class="form-select">
+            <option value="">-- Register a New Patient Below --</option>
+            {% for p in existing_patients %}
+            <option value="{{ p.id }}">{{ p.patient_id }} - {{ p.full_name }} ({{ p.village_district }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endif %}
+
+        <div id="newPatientFields">
+          <h6 class="fw-bold mb-3" style="color: #0f172a;">Patient Details</h6>
+          <div class="row g-3 mb-3">
+            {% for field in patient_form %}
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small">{{ field.label }}</label>
+              {{ field }}
+              {% if field.errors %}
+              <div class="text-danger small mt-1">{{ field.errors|striptags }}</div>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <hr class="my-4">
+
+        <div class="mb-4">
+          <label class="form-label fw-semibold">Fundus Photograph (JPEG / PNG)</label>
+
+          <div id="dropZone" class="drop-zone p-4 text-center">
+            <div class="d-none">
+              {{ upload_form.fundus_image }}
+            </div>
+            <div id="dropPrompt">
+              <span class="icon-circle mb-2" style="background-color: rgba(13, 148, 136, 0.12); color: #0d9488;">
+                <i class="bi bi-cloud-arrow-up-fill"></i>
+              </span>
+              <div class="fw-semibold text-dark">Drag &amp; drop retinal fundus image here, or click to browse</div>
+              <div class="text-muted small mt-1">
+                Laplacian sharpness &ge; <code>40.0</code> required for accurate ResNet50 grading
+              </div>
+            </div>
+            <div id="previewContainer" class="d-none mt-2">
+              <img id="fundusPreview" src="#" alt="Fundus Preview" class="rounded-3 shadow-sm mb-2" style="max-height: 220px; background: #0b1120; padding: 4px;">
+              <div id="fileMeta" class="small fw-semibold text-success"></div>
+              <div class="small text-muted">Click or drop another image to replace</div>
+            </div>
+          </div>
+
+          {% if upload_form.fundus_image.errors %}
+          <div class="alert alert-danger mt-2 py-2 small mb-0">
+            <i class="bi bi-exclamation-octagon-fill me-1"></i>{{ upload_form.fundus_image.errors|striptags }}
+          </div>
+          {% endif %}
+        </div>
+
+        <button type="submit" class="btn btn-teal btn-lg w-100 fw-semibold rounded-pill">
+          <i class="bi bi-cpu me-2"></i>Run AI Screening &amp; Grad-CAM
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  const selectEl = document.getElementById("existingPatientSelect");
+  const newFields = document.getElementById("newPatientFields");
+  if (selectEl && newFields) {
+    const toggleFields = () => {
+      newFields.style.display = selectEl.value ? "none" : "block";
+    };
+    selectEl.addEventListener("change", toggleFields);
+    toggleFields();
+  }
+
+  const dropZone = document.getElementById("dropZone");
+  const fileInput = dropZone ? dropZone.querySelector('input[type="file"]') : null;
+  const dropPrompt = document.getElementById("dropPrompt");
+  const previewContainer = document.getElementById("previewContainer");
+  const fundusPreview = document.getElementById("fundusPreview");
+  const fileMeta = document.getElementById("fileMeta");
+
+  const showPreview = (file) => {
+    if (!file || !file.type.startsWith("image/")) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      fundusPreview.src = e.target.result;
+      fileMeta.textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+      dropPrompt.classList.add("d-none");
+      previewContainer.classList.remove("d-none");
+    };
+    reader.readAsDataURL(file);
+  };
+
+  if (dropZone && fileInput) {
+    dropZone.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files.length) showPreview(fileInput.files[0]);
+    });
+    dropZone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropZone.classList.add("drag-over");
+    });
+    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag-over"));
+    dropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropZone.classList.remove("drag-over");
+      if (e.dataTransfer.files.length) {
+        fileInput.files = e.dataTransfer.files;
+        showPreview(e.dataTransfer.files[0]);
+      }
+    });
+  }
+</script>
+{% endblock %}

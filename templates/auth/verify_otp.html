@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Verify Email OTP | RetinaXAI{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-4">
+  <div class="col-md-5 col-lg-4">
+    <div class="card card-clinical p-4 bg-white">
+      <h4 class="fw-bold mb-1">Verify Your Email</h4>
+      <p class="text-muted small mb-3">Enter the 6-digit OTP sent to <strong>{{ email }}</strong>.</p>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <div class="mb-3">
+          <label class="form-label fw-semibold">6-Digit OTP</label>
+          {{ form.otp }}
+          {% if form.otp.errors %}
+          <div class="text-danger small mt-1">{{ form.otp.errors|striptags }}</div>
+          {% endif %}
+        </div>
+        <button type="submit" class="btn btn-success w-100 fw-semibold">Verify &amp; Activate</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

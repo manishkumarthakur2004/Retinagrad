@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+{% block title %}Screening Result #{{ record.pk }} | RetinaXAI{% endblock %}
+
+{% block extra_head %}
+<style>
+  .radiology-studio {
+    background: #0b1120;
+    border-radius: 1rem;
+    border: 1px solid #1e293b;
+    box-shadow: 0 18px 36px -10px rgba(11, 17, 32, 0.45);
+  }
+  .radiology-panel {
+    background: #111827;
+    border: 1px solid #1f2937;
+    border-radius: 0.75rem;
+  }
+  .triage-card {
+    border-radius: 0.85rem;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Print-Only Rural Hospital Referral Header -->
+<div class="print-only mb-3 pb-2 border-bottom border-dark">
+  <div class="d-flex justify-content-between align-items-center">
+    <div>
+      <h3 class="fw-bold mb-0">RetinaXAI — Rural Diabetic Retinopathy Referral Slip</h3>
+      <div class="small">Explainable AI Screening Report (For Ophthalmologist Review)</div>
+    </div>
+    <div class="text-end small">
+      <div><strong>Record #:</strong> {{ record.pk }}</div>
+      <div><strong>Date:</strong> {{ record.screened_at|date:"d M Y, H:i" }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- Header Bar -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2 no-print">
+  <div>
+    <h3 class="fw-bold mb-0">XAI Screening &amp; Triage Studio #{{ record.pk }}</h3>
+    <p class="text-muted small mb-0">
+      Patient: <strong>{{ record.patient.patient_id }}</strong> ({{ record.patient.full_name }}) &middot; {{ record.patient.village_district }}
+    </p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <form method="post" action="{% url 'toggle_verify' record.pk %}">
+      {% csrf_token %}
+      {% if record.doctor_verified %}
+      <button type="submit" class="btn btn-success btn-sm rounded-pill px-3 fw-semibold">
+        <i class="bi bi-check-circle-fill me-1"></i>Doctor Verified (Unmark)
+      </button>
+      {% else %}
+      <button type="submit" class="btn btn-outline-success btn-sm rounded-pill px-3 fw-semibold">
+        <i class="bi bi-check2-circle me-1"></i>Mark as Doctor Verified
+      </button>
+      {% endif %}
+    </form>
+    <button type="button" onclick="window.print()" class="btn btn-teal btn-sm rounded-pill px-3 fw-semibold">
+      <i class="bi bi-printer-fill me-1"></i>Print Referral Slip
+    </button>
+    <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary btn-sm rounded-pill px-3">Dashboard</a>
+  </div>
+</div>
+
+<!-- Patient & Diagnosis Summary -->
+<div class="card card-clinical p-3 mb-4">
+  <div class="row align-items-center g-3">
+    <div class="col-md-8">
+      <div class="row g-2 small">
+        <div class="col-sm-4"><strong>Patient ID:</strong> {{ record.patient.patient_id }}</div>
+        <div class="col-sm-4"><strong>Name:</strong> {{ record.patient.full_name }}</div>
+        <div class="col-sm-4"><strong>Age / Gender:</strong> {{ record.patient.age }}y / {{ record.patient.get_gender_display }}</div>
+        <div class="col-sm-4"><strong>Village/District:</strong> {{ record.patient.village_district }}</div>
+        <div class="col-sm-4"><strong>Diabetes Duration:</strong> {{ record.patient.diabetes_years }} yrs</div>
+        <div class="col-sm-4">
+          <strong>Verification:</strong>
+          {% if record.doctor_verified %}
+          <span class="text-success fw-semibold"><i class="bi bi-patch-check-fill me-1"></i>Doctor Verified</span>
+          {% else %}
+          <span class="text-muted">Pending Clinician Review</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4 text-md-end">
+      <div class="small text-muted fw-semibold mb-1">AI PREDICTION</div>
+      {% if record.predicted_grade >= 3 %}
+      <span class="badge rounded-pill bg-danger fs-6 px-3">{{ record.get_predicted_grade_display }}</span>
+      {% elif record.predicted_grade >= 1 %}
+      <span class="badge rounded-pill bg-warning text-dark fs-6 px-3">{{ record.get_predicted_grade_display }}</span>
+      {% else %}
+      <span class="badge rounded-pill bg-success fs-6 px-3">{{ record.get_predicted_grade_display }}</span>
+      {% endif %}
+      <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary fs-6 ms-1 px-3">
+        {{ record.confidence_score|floatformat:1 }}%
+      </span>
+    </div>
+  </div>
+</div>
+
+<!-- Dark Radiology Inspection Studio -->
+<div class="radiology-studio p-3 p-md-4 mb-4 text-white">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div class="fw-semibold small text-uppercase text-info">
+      <i class="bi bi-display me-2"></i>Radiology Explainability Viewer (Grad-CAM &bull; ResNet50 layer4)
+    </div>
+    <span class="badge bg-secondary bg-opacity-25 text-light border border-secondary">High-Contrast Inspection Mode</span>
+  </div>
+  <div class="row g-3">
+    <div class="col-md-4">
+      <div class="radiology-panel p-3 h-100">
+        <h6 class="fw-bold text-light mb-2 small">1. Original Fundus</h6>
+        <div class="fundus-frame">
+          <img src="{{ record.fundus_image.url }}" alt="Original Fundus">
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="radiology-panel p-3 h-100">
+        <h6 class="fw-bold text-light mb-2 small">2. Grad-CAM Heatmap</h6>
+        <div class="fundus-frame">
+          {% if record.gradcam_image %}
+          <img src="{{ record.gradcam_image.url }}" alt="Grad-CAM Heatmap">
+          {% else %}
+          <span class="text-light small">Grad-CAM unavailable</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4 no-print">
+      <div class="radiology-panel p-3 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 class="fw-bold text-light mb-0 small">3. Interactive Overlay</h6>
+          <span class="badge rounded-pill bg-info text-dark fw-bold" id="opacityValue">65%</span>
+        </div>
+        <div class="fundus-frame position-relative">
+          <img src="{{ record.fundus_image.url }}" alt="Base Fundus" class="position-absolute top-0 start-0 w-100 h-100">
+          {% if record.gradcam_image %}
+          <img id="gradcamOverlayImg" src="{{ record.gradcam_image.url }}" alt="Grad-CAM Overlay"
+               class="position-absolute top-0 start-0 w-100 h-100" style="opacity: 0.65;">
+          {% endif %}
+        </div>
+        <div class="mt-3">
+          <label for="opacitySlider" class="form-label small text-white-50 mb-1">Grad-CAM Opacity (0% – 100%)</label>
+          <input type="range" class="form-range" id="opacitySlider" min="0" max="100" value="65">
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bilingual Clinical Co-Pilot 4-Card Triage Guide -->
+<div class="card card-clinical p-4">
+  <h5 class="fw-bold mb-3"><i class="bi bi-robot me-2" style="color: #0d9488;"></i>Bilingual Clinical Triage Guide</h5>
+  <div id="triageCardsGrid" class="row g-3 d-none"></div>
+  <div id="rawTriageSummary" class="bg-light p-3 rounded border" style="white-space: pre-line; line-height: 1.65;">{{ record.ai_clinical_summary }}</div>
+</div>
+
+<div class="print-only mt-4 pt-3 border-top">
+  <div class="row small">
+    <div class="col-6"><strong>Screened By:</strong> {{ record.patient.created_by.username }}</div>
+    <div class="col-6 text-end"><strong>Referring Ophthalmologist / MO Signature:</strong> ______________________</div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  const slider = document.getElementById("opacitySlider");
+  const overlay = document.getElementById("gradcamOverlayImg");
+  const label = document.getElementById("opacityValue");
+  if (slider && overlay && label) {
+    slider.addEventListener("input", () => {
+      const val = slider.value;
+      overlay.style.opacity = (val / 100).toFixed(2);
+      label.textContent = val + "%";
+    });
+  }
+
+  // Parse 4-bullet bilingual triage guide into structured 4-card layout
+  const rawEl = document.getElementById("rawTriageSummary");
+  const gridEl = document.getElementById("triageCardsGrid");
+  if (rawEl && gridEl) {
+    const lines = rawEl.textContent
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+
+    const cardThemes = [
+      { icon: "bi-clipboard2-pulse-fill", color: "#0d9488", title: "Clinical Meaning" },
+      { icon: "bi-ambulance", color: "#dc2626", title: "Referral Urgency" },
+      { icon: "bi-heart-pulse-fill", color: "#2563eb", title: "Lifestyle Advice" },
+      { icon: "bi-translate", color: "#7c3aed", title: "सरल हिंदी सलाह (Patient Guide)" },
+    ];
+
+    if (lines.length >= 2) {
+      lines.slice(0, 4).forEach((line, idx) => {
+        const cleaned = line.replace(/^[-*\d.]+\s*/, "");
+        const match = cleaned.match(/^\*\*(.+?)\*\*\s*(.*)$/);
+        const theme = cardThemes[idx] || cardThemes[0];
+        const heading = match ? match[1].replace(/:$/, "") : theme.title;
+        const body = match ? match[2] : cleaned;
+
+        const col = document.createElement("div");
+        col.className = "col-md-6";
+        col.innerHTML = `
+          <div class="triage-card p-3 h-100" style="border-left: 4px solid ${theme.color};">
+            <div class="d-flex align-items-center gap-2 mb-2">
+              <i class="bi ${theme.icon}" style="color: ${theme.color}; font-size: 1.1rem;"></i>
+              <h6 class="fw-bold mb-0">${heading}</h6>
+            </div>
+            <p class="small text-secondary mb-0" style="line-height: 1.6;">${body}</p>
+          </div>`;
+        gridEl.appendChild(col);
+      });
+      gridEl.classList.remove("d-none");
+      rawEl.classList.add("d-none");
+    }
+  }
+</script>
+{% endblock %}
